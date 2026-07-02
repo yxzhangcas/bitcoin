@@ -35,6 +35,27 @@ static int secp256k1_eckey_pubkey_parse(secp256k1_ge *elem, const unsigned char 
     }
 }
 
+static int secp256k1_eckey_pubkey_serialize(secp256k1_ge *elem, unsigned char *pub, size_t *size, int compressed) {
+    VERIFY_CHECK(compressed == 0 || compressed == 1);
+
+    if (secp256k1_ge_is_infinity(elem)) {
+        return 0;
+    }
+    secp256k1_fe_normalize_var(&elem->x);   /* 公钥的X部分 */
+    secp256k1_fe_normalize_var(&elem->y);   /* 公钥的Y部分 */
+    secp256k1_fe_get_b32(&pub[1], &elem->x);    /* 从第2个字节开始存储公钥的X部分 */
+    if (compressed) {
+        *size = 33;
+        pub[0] = secp256k1_fe_is_odd(&elem->y) ? SECP256K1_TAG_PUBKEY_ODD : SECP256K1_TAG_PUBKEY_EVEN;  /* >压缩公钥：仅在第一个字节处填充02或者03（8+256=264bit）*/
+    } else {
+        *size = 65;
+        pub[0] = SECP256K1_TAG_PUBKEY_UNCOMPRESSED;     /* 不压缩公钥：在第一个字节处填充04，并将公钥的Y部分
+追加到末尾（8+256+256=520bit） */
+        secp256k1_fe_get_b32(&pub[33], &elem->y);
+    }
+    return 1;
+}
+
 static void secp256k1_eckey_pubkey_serialize33(secp256k1_ge *elem, unsigned char *pub33) {
     VERIFY_CHECK(!secp256k1_ge_is_infinity(elem));
 
